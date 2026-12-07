@@ -33,6 +33,15 @@
 
 ## 哔哩哔哩增强
 
+### V12（2026-12-07）
+
+- 同步上游 `kokoryh/Sparkle` 至 `bc123ed`：
+  - 空降助手默认后端由已停服的 `bsbsb.top` 切换至 `bsb.prts.cc`，支持通过 `bsbHost` 参数自定义空降服务器（兼容纯域名或带协议/路径的自定义地址），`[Rule]` 同步更新为 `DOMAIN,bsb.prts.cc,DIRECT`。
+  - 空降请求补充 `accept-encoding: gzip, deflate, br`，避免服务端返回 `zstd` 字节流导致 `JSON.parse` 失败（Sparkle #13）；同时在 `cid` 为空或 `0` 时省略 `cid` 查询参数，规避 `bsb.prts.cc` 对空 `cid=` 返回 HTTP 400。
+  - 合入上游分段合并死循环修复（`d513a2e`）、`videoDuration` 校验（`87f35d6`）、`chronosMd5Map` 更新（`c51dc2a`）、HTTPDNS 回落普通 DNS 规则（`ca156dc`）及 `webpage` 正则收紧（`946f86c`）。
+  - 同步上游破坏性参数变更：`bilibili.protobuf.response` 与空降脚本的 `sponsorBlock` 统一改为 `bsb`；`optimizeCdn` 默认保持关闭。
+  - 空降脚本 URL 追加 `?v=12` 强制小火箭刷新远程脚本缓存；保留全部 V9–V11 的 Shadowrocket 适配补丁。
+
 ### V11（2026-11-01）
 
 - 正式版：移除调试通知，日志等级恢复为上游默认值 4（ERROR）。

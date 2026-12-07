@@ -4,7 +4,7 @@
 
 | 模块 | 版本 | 说明 |
 | --- | --- | --- |
-| [哔哩哔哩增强](#哔哩哔哩增强shadowrocket-适配版) | V11 | 基于 Sparkle，去开屏、去暂停广告、空降助手章节 |
+| [哔哩哔哩增强](#哔哩哔哩增强shadowrocket-适配版) | V12 | 基于 Sparkle，去开屏、去暂停广告、空降助手章节 |
 | [百度网盘去广告](#百度网盘去广告shadowrocket-适配版) | 1.3.0 | 去开屏、首页推荐信息流、视频广告和聚合广告 SDK |
 | [YouTube 增强](#youtube-增强shadowrocket-适配版) | 2.0.1（测试中） | 基于 Maasea，去广告并修复详情页加载慢 |
 
@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/modules/B
 - 去除开屏广告，包括冷启动和从后台切回时的开屏。
 - 去除暂停广告，以及信息流、详情页、动态里的广告，并精简界面元素（沿用 Sparkle 上游脚本）。
 - 优化评论区加载，过滤置顶的广告评论。
-- 空降助手：根据 [SponsorBlock](https://bsbsb.top) 社区标注的数据，在进度条上插入「广告」章节，点一下就能跳过恰饭片段。
+- 空降助手：根据社区 [SponsorBlock](https://bsb.prts.cc) 标注的数据（支持通过模块内 `bsbHost` 参数自定义后端地址），在进度条上插入「广告」章节，点一下就能跳过恰饭片段。
 
 ### 安装
 
