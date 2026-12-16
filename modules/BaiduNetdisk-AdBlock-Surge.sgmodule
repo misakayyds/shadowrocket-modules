@@ -1,0 +1,87 @@
+#!name=百度网盘去广告（Surge 原生版）
+#!desc=移除百度网盘开屏广告、首页卡片和弹窗、活动入口、游戏中心，以及首页金刚区的小说、短剧等推广入口（Surge 原生 Map Local + 响应脚本）。首次使用建议清一次 App 缓存。
+#!category=Enhancement
+#!system=ios
+#!author=misakayyds（适配）, 可莉 / Maverick / 奶思（原始规则）
+#!homepage=https://github.com/misakayyds/shadowrocket-modules
+#!version=1.3.0
+
+# 2026-12-16：由 BaiduNetdisk-AdBlock.sgmodule（1.3.0）移植为 Surge iOS 原生模块。
+# Surge 的 [URL Rewrite] 不支持 Quantumult X / Shadowrocket 的 reject-dict 语法，
+# 因此将 17 条返回空 JSON 对象的接口改写为 Surge 原生 [Map Local]，保留全部 31 条
+# 实测广告 SDK 域名屏蔽规则、3 条静态资源 reject 规则及 2 条响应过滤脚本。
+
+[Rule]
+# 广告 SDK（日志确认百度网盘 13.36 直连这些域名拉开屏、信息流和视频广告）
+# 百度联盟 MobAds
+DOMAIN,mobads.baidu.com,REJECT,pre-matching
+DOMAIN,mobads-logs.baidu.com,REJECT,pre-matching
+DOMAIN,mobads-pre-config.cdn.bcebos.com,REJECT,pre-matching
+DOMAIN,afd.baidu.com,REJECT,pre-matching
+DOMAIN,afdconf.baidu.com,REJECT,pre-matching
+DOMAIN,als.baidu.com,REJECT,pre-matching
+# 腾讯广点通 GDT（优量汇）
+DOMAIN-SUFFIX,e.qq.com,REJECT,pre-matching
+DOMAIN-SUFFIX,gdt.qq.com,REJECT,pre-matching
+DOMAIN-SUFFIX,gdtimg.com,REJECT,pre-matching
+DOMAIN-SUFFIX,ugdtimg.com,REJECT,pre-matching
+
+# 穿山甲 Pangle（字节跳动广告 SDK）
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT,pre-matching
+DOMAIN-SUFFIX,pangolin-sdk-toutiao1.com,REJECT,pre-matching
+DOMAIN-SUFFIX,pangolin-sdk-toutiao-b.com,REJECT,pre-matching
+DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT,pre-matching
+DOMAIN-SUFFIX,ctobsnssdk.com,REJECT,pre-matching
+# 快手联盟
+DOMAIN-SUFFIX,adukwai.com,REJECT,pre-matching
+# 聚合广告平台（日志中百度网盘开屏/视频广告竞价请求）
+DOMAIN-SUFFIX,advlion.com,REJECT,pre-matching
+DOMAIN-SUFFIX,vlion.cn,REJECT,pre-matching
+DOMAIN-SUFFIX,beizi.biz,REJECT,pre-matching
+DOMAIN-SUFFIX,1rtb.net,REJECT,pre-matching
+DOMAIN-SUFFIX,zhangyuyidong.cn,REJECT,pre-matching
+DOMAIN-SUFFIX,yunxish.com,REJECT,pre-matching
+DOMAIN-SUFFIX,iggrowth.cn,REJECT,pre-matching
+DOMAIN-SUFFIX,ubixioe.com,REJECT,pre-matching
+DOMAIN-SUFFIX,hubcloud.com.cn,REJECT,pre-matching
+DOMAIN-SUFFIX,mentamob.com,REJECT,pre-matching
+DOMAIN-SUFFIX,adn-plus.com.cn,REJECT,pre-matching
+DOMAIN-SUFFIX,66mobi.com,REJECT,pre-matching
+DOMAIN-SUFFIX,adwangmai.com,REJECT,pre-matching
+DOMAIN-SUFFIX,halomobi.com,REJECT,pre-matching
+DOMAIN-SUFFIX,massx.com,REJECT,pre-matching
+
+[Map Local]
+# 开屏、广告配置（核心）
+^https:\/\/pan\.baidu\.com\/api\/getconfig\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/api\/getsyscfg\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+# 弹窗、任务、活动、插件推荐
+^https:\/\/pan\.baidu\.com\/api\/taskscore\/tasklist\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/act\/api\/activityentry\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/rest\/\d\.\d\/pcs\/adv\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/api\/plugin\/get\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/recommend\/query\/list\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/buy\/ad\/(?:conf|get) data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/rest\/2\.0\/membership\/advertise data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+# 游戏中心
+^https:\/\/pan\.baidu\.com\/rest\/2\.0\/membership\/user\?method=gamecenter data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/act\/api\/conf\?.*conf_key=gameCenter data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/act\/v2\/gamecenter\/ data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+# 旧规则（保留，兼容旧版本 App）
+^https:\/\/pan\.baidu\.com\/rest\/\d\.\d\/pcs\/adx data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/rest\/2\.0\/pcs\/ad\? data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/act\/v\d\/(?:bchannel|welfare)\/list data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/pmall\/order\/privilege\/info data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+^https:\/\/pan\.baidu\.com\/api\/useractivity\/activity data-type=text data="{}" status-code=200 header="Content-Type: application/json"
+
+[URL Rewrite]
+^https:\/\/ndstatic\.cdn\.bcebos\.com\/activity\/welfare\/ _ reject
+^https:\/\/issuecdn\.baidupcs\.com\/issue\/netdisk\/guanggao _ reject
+^https:\/\/update\.pan\.baidu\.com\/statistics _ reject
+
+[Script]
+baidunetdisk.feed = type=http-response,pattern=^https:\/\/pan\.baidu\.com\/feed\/cardinfos\?,requires-body=true,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/baidunetdisk-feed.js
+baidunetdisk.kingkong = type=http-response,pattern=^https:\/\/pan\.baidu\.com\/feed\/kingkongdistrict\?,requires-body=true,max-size=-1,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/baidunetdisk-kingkong.js
+
+[MITM]
+hostname = %APPEND% pan.baidu.com, ndstatic.cdn.bcebos.com, issuecdn.baidupcs.com, update.pan.baidu.com

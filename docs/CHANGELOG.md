@@ -16,6 +16,11 @@
 
 ## 百度网盘去广告
 
+### 1.3.0-surge（2026-12-16）
+
+- 新增 Surge iOS 原生模块 `modules/BaiduNetdisk-AdBlock-Surge.sgmodule`（保留原 Shadowrocket 模块不动）。
+- 将 17 条 `reject-dict` 规则转换为 Surge 原生 `[Map Local]`（`data-type=text data="{}" status-code=200 header="Content-Type: application/json"`），3 条静态资源拦截使用 `_ reject`，复用现有 `baidunetdisk-feed.js` / `baidunetdisk-kingkong.js` 与全部 31 条广告 SDK 域名屏蔽规则。
+
 ### 1.3.0（2026-11-02）
 
 - 新增 `baidunetdisk-feed.js`：首页信息流 `feed/cardinfos` 只保留“最近”和产品功能卡片。

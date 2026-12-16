@@ -5,7 +5,7 @@
 | 模块 | 版本 | 说明 |
 | --- | --- | --- |
 | [哔哩哔哩增强](#哔哩哔哩增强shadowrocket-适配版) | V12 | 基于 Sparkle，去开屏、去暂停广告、空降助手章节 |
-| [百度网盘去广告](#百度网盘去广告shadowrocket-适配版) | 1.3.0 | 去开屏、首页推荐信息流、视频广告和聚合广告 SDK |
+| [百度网盘去广告](#百度网盘去广告shadowrocket-适配版) | 1.3.0 | 去开屏、首页推荐信息流、视频广告和聚合广告 SDK（提供 Shadowrocket 与 Surge 原生双版本） |
 | [YouTube 增强](#youtube-增强shadowrocket-适配版) | 2.0.1（测试中） | 基于 Maasea，去广告并修复详情页加载慢 |
 
 安装方式都一样：在小火箭里开启 HTTPS 解密并信任证书，然后在「配置 → 模块」里粘贴安装链接添加。
@@ -73,10 +73,16 @@ Sparkle 官方只支持 Surge、Loon 和 Egern。小火箭的脚本环境只是�
 
 ## 百度网盘去广告（Shadowrocket 适配版）
 
-安装链接：
+安装链接（Shadowrocket）：
 
 ```
 https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/modules/BaiduNetdisk-AdBlock.sgmodule
+```
+
+安装链接（Surge iOS 原生版，将 `reject-dict` 改写为原生 `[Map Local]`）：
+
+```
+https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/modules/BaiduNetdisk-AdBlock-Surge.sgmodule
 ```
 
 测试环境：iOS 27.2，百度网盘 13.36.0，Shadowrocket 最新版。
@@ -105,7 +111,8 @@ https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/modules/B
 
 | 文件 | 作用 |
 | --- | --- |
-| `modules/BaiduNetdisk-AdBlock.sgmodule` | 模块本体 |
+| `modules/BaiduNetdisk-AdBlock.sgmodule` | Shadowrocket 模块本体（使用 `reject-dict`） |
+| `modules/BaiduNetdisk-AdBlock-Surge.sgmodule` | Surge iOS 原生模块本体（使用 `[Map Local]`） |
 | `scripts/baidunetdisk-feed.js` | 过滤首页信息流 `feed/cardinfos` |
 | `scripts/baidunetdisk-kingkong.js` | 过滤首页金刚区 `feed/kingkongdistrict` |
 
