@@ -4,7 +4,7 @@
 
 | 模块 | 版本 | 说明 |
 | --- | --- | --- |
-| [哔哩哔哩增强](#哔哩哔哩增强shadowrocket-适配版) | V12 | 基于 Sparkle，去开屏、去暂停广告、空降助手章节 |
+| [哔哩哔哩增强](#哔哩哔哩增强shadowrocket-适配版) | V13 | 基于 Sparkle，去开屏、去暂停广告、空降助手章节，防退出重进失效 |
 | [百度网盘去广告](#百度网盘去广告shadowrocket-适配版) | 1.3.0 | 去开屏、首页推荐信息流、视频广告和聚合广告 SDK（提供 Shadowrocket 与 Surge 原生双版本） |
 | [YouTube 增强](#youtube-增强shadowrocket-适配版) | 2.0.1（测试中） | 基于 Maasea，去广告并修复详情页加载慢 |
 
@@ -18,7 +18,7 @@
 https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/modules/Bilibili-Sparkle-Shadowrocket-Fix.sgmodule
 ```
 
-测试环境：iOS 27.2，哔哩哔哩 9.17.0（91700100），Shadowrocket 最新版。
+测试环境：iOS 27.2，哔哩哔哩 9.17.0（91700100），建议 Shadowrocket `>= 2.2.94`（原生支持脚本 HTTP/2 trailers）。
 
 ### 功能
 
@@ -49,7 +49,8 @@ Sparkle 官方只支持 Surge、Loon 和 Egern。小火箭的脚本环境只是�
 - **空降助手**：上游在请求阶段重新发起 gRPC 请求、再伪造一个完整响应，这一套在小火箭上跑不通。本模块改为在请求阶段记录视频的 aid 和 cid，在响应阶段查询 SponsorBlock，然后把章节直接写进 B站返回的真实响应。另外，小火箭的 BigInt 不接受带小数的数字字符串，所以写回之前会先把章节时间统一取整。
 - **开屏广告**：小火箭会把 Map Local 当成 REJECT 处理，接口直接返回 404，B站拿不到数据就回退去播本地缓存的广告。所以本模块改用响应脚本，返回结构完整的空开屏列表，同时清理 `peak/download` 里预载的品牌开屏。
 - **暂停广告**：`PlayPause`、`TFInfo`、`ViewEndPage` 这三个接口在响应阶段替换成空的 gRPC 消息，同时覆盖 `grpc.biliapi.net` 和 `app.bilibili.com` 两个主机。
-- **网络**：拒绝 B站 API 的 UDP/443（QUIC），并删除响应头里的 `Alt-Svc`。这样请求才会走 HTTPS，才能被解密和改写。
+- **网络与防退出重进失效**：小火箭没有 Surge 的 `auto-quic-block`（默认 `block-quic = all-proxy` 不拦直连流量），B 站首次启动把 HTTPDNS 真实 IP 与 Cronet QUIC 写入本地缓存后，二次启动直连 UDP/443 会绕过 MITM。本模块屏蔽 `dns.google`、`httpdns.bilivideo.com` 及 B 站 16 个硬编码 HTTPDNS IP，放宽 `/resolve?host=` 改写正则，并在 `[General]` 设置 `block-quic = all` + 删除 `Alt-Svc`，强制始终回退 TCP/HTTPS 走 MITM。
+- **脚本引擎与上游锁定**：移除在小火箭上易失败的请求阶段 `bilibili.protobuf.request`（`View/View` 与 `Reply/MainList` 统一由响应脚本净化）及 9.17+ 无效的 `DmSegMobile` 触发；4 个轻量脚本显式指定 `engine=jsc` 降低冷启动 WebView 并发内存开销；上游 `Sparkle` 脚本锁定至固定 commit（`protobuf.response` 锁 `28c47d9` 保留 trailers 兜底，`json`/`webpage` 锁 `5fa1f4c`），避免上游破坏性变更直接冲坏旧版小火箭。
 
 ### 文件说明
 
@@ -68,6 +69,8 @@ Sparkle 官方只支持 Surge、Loon 和 Egern。小火箭的脚本环境只是�
 **更新模块后行为没变化？** 小火箭是按网址缓存远程脚本的，更新模块不一定会重新下载脚本。可以在模块详情里手动更新脚本，或者删掉模块后重新添加。
 
 **进度条没有章节？** 先确认这个视频在 SponsorBlock 里有标注，再确认没有启用其他 B站模块，并且 MITM 里包含 `grpc.biliapi.net` 和 `app.bilibili.com`。
+
+**退出 B 站再重进后脚本失效？** 升级至 V13（已补齐 HTTPDNS 屏蔽与 `block-quic = all`），在模块更新后执行一次「编译配置 / 使用配置」并彻底清一次 B 站缓存（清掉此前已落盘的 HTTPDNS / Cronet QUIC 缓存）后重启测试。如不希望全局屏蔽直连 QUIC，可将模块内 `block-quic = all` 改回 `all-proxy`，但二次启动绕过 MITM 风险会上升。
 
 **是否支持 Surge、Loon？** 这几个软件请直接使用 [Sparkle 官方模块](https://github.com/kokoryh/Sparkle)，不需要用这个适配版。
 

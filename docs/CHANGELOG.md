@@ -38,6 +38,19 @@
 
 ## 哔哩哔哩增强
 
+### V13（2026-12-23）
+
+- **修复退出 B 站再进入后 MITM 失效问题**：
+  - `[Rule]` 补齐上游 `ca156dc` 遗漏的 `DOMAIN,dns.google,REJECT,pre-matching,extended-matching`，新增 `DOMAIN,httpdns.bilivideo.com,REJECT,pre-matching,extended-matching` 及 B 站 16 个硬编码 HTTPDNS `/32` IP 阻断，防止首次运行后将真实 IP 写入本地缓存绕过 Fake-IP。
+  - `[General]` 新增 `block-quic = all`（覆盖小火箭默认不拦直连流量的 `all-proxy`），防止 Cronet 持久化缓存二次启动直走 UDP/443 QUIC 绕过 MITM。
+  - `[Body Rewrite]` 放宽 `/resolve?host=` 正则以兼容 `host=` 非首参场景，并同步上游 `28c47d9` 对 `ogv/page/v2/(bangumi|cinema)` 与 `TIP_V2` 的过滤。
+- **降低冷启动 NE 内存压力与并发抖动**：
+  - `bilibili.splash`、`bilibili.peak`、`bilibili.playpause`、`bilibili.vp.capture` 四个纯 JS 轻量脚本显式指定 `engine=jsc`（规避小火箭 `engine=auto` 默认拉起 WebView）。
+  - 移除请求阶段易触发 `$httpClient` gRPC 失败的 `bilibili.protobuf.request`（`View/View` 与 `Reply/MainList` 统一由 `bilibili.protobuf.response` 净化），并停用 9.17+ 每次切弹幕分片空跑 WebView 的 `bilibili.airborne.dm`。
+- **锁定上游 `kokoryh/Sparkle` 提交防止漂移断链**：
+  - `bilibili.protobuf.response.js` 锁定至 `28c47d9`（保留 `fixResponseHeaders` trailers 兜底，兼容 Shadowrocket `< 2.2.94` 与 `>= 2.2.94`，不受上游 `6d8f4eb` 移除兜底影响）。
+  - `bilibili.json.js` 与 `webpage.bilibili.js` 锁定至 `5fa1f4c`（同步最新 iPad 布局与网页净化优化）。
+
 ### V12（2026-12-07）
 
 - 同步上游 `kokoryh/Sparkle` 至 `bc123ed`：

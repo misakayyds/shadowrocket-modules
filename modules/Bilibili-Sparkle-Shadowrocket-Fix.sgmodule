@@ -3,10 +3,12 @@
 #!category=Enhancement
 #!author=misakayyds（适配）, kokoryh（Sparkle 原作者）
 #!homepage=https://github.com/misakayyds/shadowrocket-modules
-#!version=12.0.0
+#!version=13.0.0
 
-# 版本：V12（2026-12-07），测试环境 iOS 27.2 + 哔哩哔哩 9.17.0（91700100）
-# 上游：https://github.com/kokoryh/Sparkle（bc123ed，GPL-3.0，官方不支持 Shadowrocket，本模块为第三方适配）
+# 版本：V13（2026-12-23），建议 Shadowrocket >= 2.2.94（原生支持脚本 HTTP/2 trailers）
+# 上游：https://github.com/kokoryh/Sparkle（GPL-3.0，官方不支持 Shadowrocket，本模块为第三方适配）
+#   - protobuf.response 锁定 28c47d9（保留 trailers 兼容兜底，兼顾 <2.2.94 与 >=2.2.94）
+#   - json / webpage 锁定 5fa1f4c（同步最新 iPad 布局与网页净化）
 #
 # 相对上游的主要改动：
 # 1. 空降助手：上游在请求阶段重新发起 gRPC 请求并伪造响应，在小火箭上跑不通。这里改为
@@ -16,13 +18,40 @@
 # 2. 开屏广告：小火箭的 Map Local 会被当成 REJECT（404），客户端随即回退到缓存广告，
 #    所以改用响应脚本返回完整空结构，并清理 peak/download 里的 brand_splash（bilibili-splash-sr.js）。
 # 3. 暂停广告：PlayPause / TFInfo / ViewEndPage 在响应阶段替换为空 gRPC 消息（bilibili-grpc-empty.js）。
-# 4. 拒绝 B站 API 的 UDP/443（QUIC）并删除 Alt-Svc，确保请求走 HTTPS 才能被解密改写。
+# 4. 防二次启动失效：彻底屏蔽 B站 HTTPDNS（dns.google / httpdns.bilivideo.com / B站硬编码 HTTPDNS IP），
+#    并设置 block-quic = all + 删除 Alt-Svc，防止 B站退出重进后靠本地缓存直连 IP + UDP/443 QUIC 绕过 MITM。
+# 5. 降低 NE 内存压力：移除不稳定且冗余的请求阶段 bilibili.protobuf.request 及 9.17+ 无效的 DmSegMobile；
+#    4 个轻量纯 JS 脚本显式指定 engine=jsc，避免冷启动并发拉起过多 WebView 导致超时或 NE 重连。
+
+[General]
+# 屏蔽直连与代理的 QUIC（UDP/443）；小火箭默认 all-proxy 不拦直连 B站，如仅需屏蔽代理可改为 all-proxy
+block-quic = all
 
 [Rule]
 AND,((DOMAIN,grpc.biliapi.net),(PROTOCOL,UDP),(DST-PORT,443)),REJECT-NO-DROP,pre-matching
 AND,((DOMAIN,app.bilibili.com),(PROTOCOL,UDP),(DST-PORT,443)),REJECT-NO-DROP,pre-matching
 AND,((DOMAIN,api.bilibili.com),(PROTOCOL,UDP),(DST-PORT,443)),REJECT-NO-DROP,pre-matching
 AND,((DOMAIN,api.live.bilibili.com),(PROTOCOL,UDP),(DST-PORT,443)),REJECT-NO-DROP,pre-matching
+
+# 屏蔽 B站内置 DoH/HTTPDNS，强制回退传统 DNS（Fake-IP），避免二次启动纯 IP 直连绕过 MITM
+DOMAIN,dns.google,REJECT,pre-matching,extended-matching
+DOMAIN,httpdns.bilivideo.com,REJECT,pre-matching,extended-matching
+IP-CIDR,47.101.175.206/32,REJECT,no-resolve,pre-matching
+IP-CIDR,47.100.123.169/32,REJECT,no-resolve,pre-matching
+IP-CIDR,120.46.169.234/32,REJECT,no-resolve,pre-matching
+IP-CIDR,121.36.72.124/32,REJECT,no-resolve,pre-matching
+IP-CIDR,116.63.10.135/32,REJECT,no-resolve,pre-matching
+IP-CIDR,122.9.7.134/32,REJECT,no-resolve,pre-matching
+IP-CIDR,117.185.228.108/32,REJECT,no-resolve,pre-matching
+IP-CIDR,117.144.238.29/32,REJECT,no-resolve,pre-matching
+IP-CIDR,122.9.13.79/32,REJECT,no-resolve,pre-matching
+IP-CIDR,122.9.15.129/32,REJECT,no-resolve,pre-matching
+IP-CIDR,101.91.140.224/32,REJECT,no-resolve,pre-matching
+IP-CIDR,101.91.140.124/32,REJECT,no-resolve,pre-matching
+IP-CIDR,114.116.215.110/32,REJECT,no-resolve,pre-matching
+IP-CIDR,116.63.10.31/32,REJECT,no-resolve,pre-matching
+IP-CIDR,112.64.218.119/32,REJECT,no-resolve,pre-matching
+IP-CIDR,112.65.200.117/32,REJECT,no-resolve,pre-matching
 
 DOMAIN,cm.bilibili.com,REJECT,pre-matching,extended-matching
 DOMAIN-SUFFIX,miaozhen.com,REJECT,pre-matching,extended-matching
@@ -52,40 +81,40 @@ DST-PORT,9102,REJECT-NO-DROP,pre-matching
 http-response ^https:\/\/(?:app\.bilibili\.com|api\.bilibili\.com|api\.live\.bilibili\.com|grpc\.biliapi\.net)(?::443)?\/ header-del Alt-Svc
 
 [Body Rewrite]
-http-response-jq ^http:\/\/[^?]+\/resolve\?host=(?:ap[ip]\.bilibili\.com|grpc\.biliapi\.net|api\.live\.bilibili\.com) '.dns[]? |= (.ips = [] | .ttl = 86400)'
+http-response-jq ^http:\/\/[^?]+\/resolve\?(?:[^#?&]+&)*host=(?:ap[ip]\.bilibili\.com|grpc\.biliapi\.net|api\.live\.bilibili\.com) '.dns[]? |= (.ips = [] | .ttl = 86400)'
 http-response-jq ^https:\/\/app\.bilibili\.com(?::443)?\/x\/resource\/peak\/download(?:\?|$) 'if type == "object" then if .code == 0 and (.data | type) == "object" then if (.data.resource | type) == "array" then .data.resource |= map(if type == "object" then if ((.type == "brand_splash") or ((.type | type) == "string" and (.type | test("splash";"i")))) and (.list | type) == "array" then .list = [] else . end else . end) else . end else . end else . end'
 http-response-jq ^https:\/\/api\.live\.bilibili\.com(?::443)?\/xlive\/open-interface\/v2\/tracker\/conf(?:\?|$) '.data.domains=["wss://tracker.chat.bilibili.com"]'
 http-response-jq ^https:\/\/api\.bilibili\.com(?::443)?\/x\/pd-proxy\/tracker(?:\?|$) '.data[][]?="stun.chat.bilibili.com:3478"'
 http-response-jq ^https:\/\/api\.bilibili\.com(?::443)?\/pgc\/view\/v2\/app\/season(?:\?|$) 'del(.data.payment)'
-http-response-jq ^https:\/\/api\.bilibili\.com(?::443)?\/pgc\/page\/channel(?:\?|$) '.data.modules |= map(select(.type != "TIP") | if .type == "BANNER" then .module_data.items |= map(select(.url | startswith("https://www.bilibili.com/blackboard/era/") | not)) else . end)'
+http-response-jq ^https:\/\/api\.bilibili\.com(?::443)?\/(?:pgc\/page\/channel|ogv\/page\/v2\/(?:bangumi|cinema))(?:\?|$) '.data.modules |= map(select(.type | IN("TIP", "TIP_V2") | not) | if .type == "BANNER" then .module_data.items |= map(select(.url | startswith("https://www.bilibili.com/blackboard/era/") | not)) else . end)'
 
 [Script]
-# —— 开屏 + peak：本地 bilibili-splash-sr.js（长间隔 + list:[{}] + 清 brand_splash）——
-bilibili.splash = type=http-response,pattern=^https:\/\/app\.bilibili\.com(?::443)?\/x\/v2\/splash\/(?:brand\/list|event\/list2?|list|show)(?:\?|$),requires-body=1,max-size=-1,engine=webview,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-splash-sr.js
-bilibili.peak = type=http-response,pattern=^https:\/\/app\.bilibili\.com(?::443)?\/x\/resource\/peak\/download(?:\?|$),requires-body=1,max-size=-1,engine=webview,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-splash-sr.js
+# —— 开屏 + peak：本地 bilibili-splash-sr.js（长间隔 + list:[{}] + 清 brand_splash；纯 JSON 逻辑走 jsc 降内存）——
+bilibili.splash = type=http-response,pattern=^https:\/\/app\.bilibili\.com(?::443)?\/x\/v2\/splash\/(?:brand\/list|event\/list2?|list|show)(?:\?|$),requires-body=1,max-size=-1,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-splash-sr.js
+bilibili.peak = type=http-response,pattern=^https:\/\/app\.bilibili\.com(?::443)?\/x\/resource\/peak\/download(?:\?|$),requires-body=1,max-size=-1,engine=jsc,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-splash-sr.js
 
-# —— 暂停广告 PlayPause / TFInfo / ViewEndPage：响应阶段替换为空 gRPC 消息（grpc 与 app 两个主机）——
-bilibili.playpause = type=http-response,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.app\.(?:view\.v1\.View\/TFInfo|viewunite\.v1\.View\/(?:PlayPause|ViewEndPage))$,requires-body=1,binary-body-mode=1,max-size=-1,timeout=5,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-grpc-empty.js
+# —— 暂停广告 PlayPause / TFInfo / ViewEndPage：响应阶段替换为空 gRPC 消息（纯字节操作显式走 jsc）——
+bilibili.playpause = type=http-response,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.app\.(?:view\.v1\.View\/TFInfo|viewunite\.v1\.View\/(?:PlayPause|ViewEndPage))$,requires-body=1,binary-body-mode=1,max-size=-1,engine=jsc,timeout=5,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-grpc-empty.js
 
-# —— 空降助手（9.17+）：请求阶段记录 aid/cid，响应阶段注入「广告」章节 ——
-bilibili.vp.capture = type=http-request,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.app\.view(?:unite)?\.v1\.View\/ViewProgress$,requires-body=1,binary-body-mode=1,max-size=-1,timeout=5,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-viewprogress-capture.js
+# —— 空降助手（9.17+）：请求阶段记录 aid/cid（走 jsc），响应阶段注入「广告」章节 ——
+bilibili.vp.capture = type=http-request,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.app\.view(?:unite)?\.v1\.View\/ViewProgress$,requires-body=1,binary-body-mode=1,max-size=-1,engine=jsc,timeout=5,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-viewprogress-capture.js
 bilibili.airborne = type=http-response,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.app\.view(?:unite)?\.v1\.View\/ViewProgress$,argument="{"bsb":true,"bsbHost":"bsb.prts.cc","logLevel":"4"}",requires-body=1,binary-body-mode=1,max-size=-1,engine=webview,timeout=15,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-airborne-sr.js?v=12
 
-# 旧版弹幕空降（<9.17）仍可用；9.17+ 脚本内会 abort 该路径
-bilibili.airborne.dm = type=http-request,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.community\.service\.dm\.v1\.DM\/DmSegMobile$,argument="{"bsb":true,"bsbHost":"bsb.prts.cc","logLevel":"4"}",requires-body=1,binary-body-mode=1,max-size=-1,engine=webview,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-airborne-sr.js?v=12
+# 旧版弹幕空降（仅 <9.17 需要；9.17+ 启用会导致每段弹幕无意义拉起 WebView，默认停用）
+# bilibili.airborne.dm = type=http-request,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.community\.service\.dm\.v1\.DM\/DmSegMobile$,argument="{"bsb":true,"bsbHost":"bsb.prts.cc","logLevel":"4"}",requires-body=1,binary-body-mode=1,max-size=-1,engine=webview,timeout=10,script-path=https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/scripts/bilibili-airborne-sr.js?v=12
 
-bilibili.protobuf.request = type=http-request,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.(?:app\.viewunite\.v1\.View\/View|main\.community\.reply\.v1\.Reply\/MainList)$,argument="{"purifyComment":1,"logLevel":"4"}",requires-body=1,binary-body-mode=1,max-size=-1,engine=webview,timeout=10,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/dist/bilibili.protobuf.request.js
+# 注：已移除上游 bilibili.protobuf.request（在 SR 上 $httpClient 重拉 gRPC 易失败；View/View 与 Reply/MainList 净化统一由下方 bilibili.protobuf.response 在响应阶段完成）
 
 bilibili.skin = type=http-response,pattern=^https:\/\/app\.bilibili\.com(?::443)?\/x\/resource\/show\/skin(?:\?|$),requires-body=1,max-size=-1,engine=webview,script-path=https://raw.githubusercontent.com/kokoryh/Script/master/js/bili-suit-diy.js
 
-bilibili.live = type=http-response,pattern=^https:\/\/api\.live\.bilibili\.com(?::443)?\/xlive\/(?:app-interface\/v2\/index\/feed|app-room\/v1\/index\/getInfoBy(?:Room|User))(?:\?|$),requires-body=1,max-size=-1,engine=webview,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/dist/bilibili.json.js
+bilibili.live = type=http-response,pattern=^https:\/\/api\.live\.bilibili\.com(?::443)?\/xlive\/(?:app-interface\/v2\/index\/feed|app-room\/v1\/index\/getInfoBy(?:Room|User))(?:\?|$),requires-body=1,max-size=-1,engine=webview,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/5fa1f4c54eb92e6914bec388869969cd0f7a649f/dist/bilibili.json.js
 
-bilibili.json = type=http-response,pattern=^https:\/\/app\.bilibili\.com(?::443)?\/x\/(?:resource\/show\/tab\/v2|v2\/(?:feed\/index(?:\/story)?|account\/(?:mine(?:\/ipad)?|myinfo)))(?:\?|$),argument="{"showCreatorHub":0}",requires-body=1,max-size=-1,engine=webview,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/dist/bilibili.json.js
+bilibili.json = type=http-response,pattern=^https:\/\/app\.bilibili\.com(?::443)?\/x\/(?:resource\/show\/tab\/v2|v2\/(?:feed\/index(?:\/story)?|account\/(?:mine(?:\/ipad)?|myinfo)))(?:\?|$),argument="{"showCreatorHub":0}",requires-body=1,max-size=-1,engine=webview,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/5fa1f4c54eb92e6914bec388869969cd0f7a649f/dist/bilibili.json.js
 
-bilibili.webpage = type=http-response,pattern=^https:\/\/www\.bilibili\.com(?::443)?\/blackboard\/era\/[^?]+\.html(?:\?|$),requires-body=1,max-size=-1,engine=webview,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/dist/webpage.bilibili.js
+bilibili.webpage = type=http-response,pattern=^https:\/\/www\.bilibili\.com(?::443)?\/blackboard\/era\/[^?]+\.html(?:\?|$),requires-body=1,max-size=-1,engine=webview,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/5fa1f4c54eb92e6914bec388869969cd0f7a649f/dist/webpage.bilibili.js
 
-# 注意：pattern 已去掉 ViewProgress，避免覆盖 airborne 注入的章节
-bilibili.protobuf.response = type=http-response,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.(?:app\.(?:show\.v1\.Popular\/Index|dynamic\.v2\.Dynamic\/DynAll|view(?:unite)?\.v1\.View\/(?:View|RelatesFeed|AIRelateAsync)|playurl\.v1\.PlayURL\/PlayView|playerunite\.v1\.Player\/PlayViewUnite)|polymer\.app\.search\.v1\.Search\/SearchAll|community\.service\.dm\.v1\.DM\/DmView|main\.community\.reply\.v1\.Reply\/MainList|pgc\.gateway\.player\.v2\.PlayURL\/PlayView)$,argument="{"displayUpList":"auto","purifyComment":1,"bsb":true,"logLevel":"4"}",requires-body=1,binary-body-mode=1,max-size=-1,engine=webview,timeout=10,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/refs/heads/master/dist/bilibili.protobuf.response.js
+# 注意：pattern 已去掉 ViewProgress，避免覆盖 airborne 注入的章节；锁定 28c47d9 保留 HTTP/2 trailers 兼容兜底
+bilibili.protobuf.response = type=http-response,pattern=^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)(?::443)?\/bilibili\.(?:app\.(?:show\.v1\.Popular\/Index|dynamic\.v2\.Dynamic\/DynAll|view(?:unite)?\.v1\.View\/(?:View|RelatesFeed|AIRelateAsync)|playurl\.v1\.PlayURL\/PlayView|playerunite\.v1\.Player\/PlayViewUnite)|polymer\.app\.search\.v1\.Search\/SearchAll|community\.service\.dm\.v1\.DM\/DmView|main\.community\.reply\.v1\.Reply\/MainList|pgc\.gateway\.player\.v2\.PlayURL\/PlayView)$,argument="{"displayUpList":"auto","purifyComment":1,"bsb":true,"logLevel":"4"}",requires-body=1,binary-body-mode=1,max-size=-1,engine=webview,timeout=10,script-path=https://raw.githubusercontent.com/kokoryh/Sparkle/28c47d9cd52dc77bb5227b6a051e106fb905fbde/dist/bilibili.protobuf.response.js
 
 [MITM]
 h2 = true
