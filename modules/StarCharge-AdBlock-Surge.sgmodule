@@ -1,0 +1,19 @@
+#!name=星星充电小程序去广告（Surge 原生版）
+#!desc=屏蔽星星充电微信小程序自家全屏开屏/弹窗与首页推广横幅（Surge 原生 Map Local，零卡顿、不影响扫码充电与订单）。不含微信官方 mmtls 封面视频广告。
+#!category=Enhancement
+#!system=ios
+#!author=misakayyds
+#!homepage=https://github.com/misakayyds/shadowrocket-modules
+#!version=1.0.0
+
+# 2026-12-24：基于真机 Surge 6.1.0 抓包（iOS 27.3.1 / 星星充电小程序 8.13.3.2）制作。
+# 星星充电小程序通过 gateway.sccncdn.com（部分请求经 HTTPDNS 直连 IP，但 TLS SNI 与 Host
+# 仍为 gateway.sccncdn.com）承载全部业务接口，因此不能整域 REJECT。
+# 本模块仅对自家广告列表接口 /apph5/[v2/]xcxApiV2/wechat/advertisement/marke/list/query
+# 本地秒返结构一致的空列表 JSON（过滤全屏弹窗与首页推广横幅），不影响会员、订单与充电功能。
+
+[Map Local]
+^https:\/\/(?:gateway\.sccncdn\.com|\d+(?:\.\d+){3})(?::443)?\/apph5\/(?:v\d+\/)?xcxApiV2\/wechat\/advertisement\/marke\/list\/query(?:\?|$) data-type=text data="{\"code\":\"200\",\"data\":[],\"text\":null,\"pageLimit\":null,\"action\":null}" status-code=200 header="Content-Type: application/json"
+
+[MITM]
+hostname = %APPEND% gateway.sccncdn.com

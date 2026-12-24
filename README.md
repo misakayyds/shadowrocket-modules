@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | [哔哩哔哩增强](#哔哩哔哩增强shadowrocket-适配版) | V13 | 基于 Sparkle，去开屏、去暂停广告、空降助手章节，防退出重进失效 |
 | [百度网盘去广告](#百度网盘去广告shadowrocket-适配版) | 1.3.0 | 去开屏、首页推荐信息流、视频广告和聚合广告 SDK（提供 Shadowrocket 与 Surge 原生双版本） |
+| [星星充电小程序去广告](#星星充电小程序去广告surge-原生版) | 1.0.0 | Surge iOS 原生模块，Map Local 秒返空 JSON，去自家全屏弹窗与推广横幅 |
 | [YouTube 增强](#youtube-增强shadowrocket-适配版) | 2.0.1（测试中） | 基于 Maasea，去广告并修复详情页加载慢 |
 
 安装方式都一样：在小火箭里开启 HTTPS 解密并信任证书，然后在「配置 → 模块」里粘贴安装链接添加。
@@ -118,6 +119,22 @@ https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/modules/B
 | `modules/BaiduNetdisk-AdBlock-Surge.sgmodule` | Surge iOS 原生模块本体（使用 `[Map Local]`） |
 | `scripts/baidunetdisk-feed.js` | 过滤首页信息流 `feed/cardinfos` |
 | `scripts/baidunetdisk-kingkong.js` | 过滤首页金刚区 `feed/kingkongdistrict` |
+
+## 星星充电小程序去广告（Surge 原生版）
+
+安装链接（Surge iOS）：
+
+```
+https://raw.githubusercontent.com/misakayyds/shadowrocket-modules/main/modules/StarCharge-AdBlock-Surge.sgmodule
+```
+
+测试环境：iOS 27.3.1，Surge iOS 6.1.0，星星充电微信小程序 8.13.3.2。
+
+### 功能与原理
+
+- 仅针对星星充电自家广告列表接口 `/apph5/[v2/]xcxApiV2/wechat/advertisement/marke/list/query` 使用 Surge 原生 `[Map Local]` 返回结构一致的空列表 JSON（`{"code":"200","data":[],"text":null,"pageLimit":null,"action":null}`），零卡顿移除全屏开屏/弹窗与首页推广横幅。
+- 兼容小程序经 HTTPDNS 直连 IP（TLS SNI 仍为 `gateway.sccncdn.com`）与常规域名两种请求形态；不整域拦截 `gateway.sccncdn.com`，不影响会员、订单与扫码充电功能。
+- 注：本模块仅处理星星充电自家推广广告，不含微信官方经私有加密 `mmtls` 下发的小程序封面视频广告。
 
 ## YouTube 增强（Shadowrocket 适配版）
 

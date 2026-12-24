@@ -1,5 +1,12 @@
 # 更新日志
 
+## 星星充电小程序去广告
+
+### 1.0.0（2026-12-24）
+
+- 新增 Surge iOS 原生模块 `modules/StarCharge-AdBlock-Surge.sgmodule`。
+- 基于真机抓包（星星充电小程序 8.13.3.2），对 `gateway.sccncdn.com` 开启 MITM，并用 `[Map Local]` 精准匹配自家广告列表接口 `/apph5/[v2/]xcxApiV2/wechat/advertisement/marke/list/query`（兼容域名与 HTTPDNS 直连 IPv4），直接返回结构一致的空列表 JSON，零副作用屏蔽全屏弹窗与推广横幅。
+
 ## YouTube 增强
 
 ### 2.0.1（2026-11-02）
